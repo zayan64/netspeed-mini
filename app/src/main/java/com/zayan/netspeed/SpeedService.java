@@ -210,26 +210,21 @@ public final class SpeedService extends Service {
 
     private void drawIcon(String val, String unit) {
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
-        int len = val.length();
-        float ts = len == 1 ? 80f : (len == 2 ? 60f : (len == 3 ? 42f : 32f));
-        float by = len == 1 ? 77f : (len == 2 ? 70f : (len == 3 ? 63f : 60f));
-        valuePaint.setTextSize(ts);
-        canvas.drawText(val, 31f, by, valuePaint);
 
-        arrowPath.reset();
-        arrowPath.moveTo(76f, 10f);
-        arrowPath.lineTo(82f, 10f);
-        arrowPath.lineTo(82f, 24f);
-        arrowPath.lineTo(88f, 24f);
-        arrowPath.lineTo(79f, 37f);
-        arrowPath.lineTo(70f, 24f);
-        arrowPath.lineTo(76f, 24f);
-        arrowPath.close();
-        canvas.drawPath(arrowPath, arrowPaint);
+        // Full-width speed number on top
+        float ts = 68f;
+        while (ts > 20f) {
+            valuePaint.setTextSize(ts);
+            if (valuePaint.measureText(val) <= 90f) break;
+            ts -= 2f;
+        }
+        Paint.FontMetrics fm = valuePaint.getFontMetrics();
+        float by = 34f - (fm.ascent + fm.descent) / 2f;
+        canvas.drawText(val, ICON_SIZE / 2f, by, valuePaint);
 
-        unitPaint.setTextSize(22f);
-        int s = unit.indexOf('/');
-        canvas.drawText(s > 0 ? unit.substring(0, s) : unit, 79f, 61f, unitPaint);
-        canvas.drawText("/s", 79f, 83f, unitPaint);
+        // Unit without slash: Bs, KBs, MBs, GBs
+        String u = unit.replace("/", "");
+        unitPaint.setTextSize(u.length() <= 2 ? 28f : 25f);
+        canvas.drawText(u, ICON_SIZE / 2f, 89f, unitPaint);
     }
 }
