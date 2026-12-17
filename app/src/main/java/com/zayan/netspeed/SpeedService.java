@@ -210,25 +210,26 @@ public final class SpeedService extends Service {
 
     private void drawIcon(String val, String unit) {
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
+        int len = val.length();
+        float ts = len == 1 ? 80f : (len == 2 ? 60f : (len == 3 ? 42f : 32f));
+        float by = len == 1 ? 77f : (len == 2 ? 70f : (len == 3 ? 63f : 60f));
+        valuePaint.setTextSize(ts);
+        canvas.drawText(val, 31f, by, valuePaint);
 
-        // Down arrow on top-left
         arrowPath.reset();
-        arrowPath.moveTo(11f, 12f);
-        arrowPath.lineTo(17f, 12f);
-        arrowPath.lineTo(17f, 30f);
-        arrowPath.lineTo(22f, 30f);
-        arrowPath.lineTo(14f, 44f);
-        arrowPath.lineTo(6f, 30f);
-        arrowPath.lineTo(11f, 30f);
+        arrowPath.moveTo(76f, 10f);
+        arrowPath.lineTo(82f, 10f);
+        arrowPath.lineTo(82f, 24f);
+        arrowPath.lineTo(88f, 24f);
+        arrowPath.lineTo(79f, 37f);
+        arrowPath.lineTo(70f, 24f);
+        arrowPath.lineTo(76f, 24f);
         arrowPath.close();
         canvas.drawPath(arrowPath, arrowPaint);
 
-        // Speed number on top-right
-        int len = val.length();
-        valuePaint.setTextSize(len <= 2 ? 48f : (len == 3 ? 38f : 31f));
-        canvas.drawText(val, 58f, 45f, valuePaint);
-
-        // Unit on bottom row
-        canvas.drawText(unit, ICON_SIZE / 2f, 84f, unitPaint);
+        unitPaint.setTextSize(22f);
+        int s = unit.indexOf('/');
+        canvas.drawText(s > 0 ? unit.substring(0, s) : unit, 79f, 61f, unitPaint);
+        canvas.drawText("/s", 79f, 83f, unitPaint);
     }
 }
