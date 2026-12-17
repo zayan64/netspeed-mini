@@ -2,6 +2,7 @@ package com.zayan.netspeed;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
@@ -70,10 +71,9 @@ public final class MainActivity extends Activity {
     }
 
     private void toggleService() {
-        if (SpeedService.isRunning) {
+        if (isServiceActive()) {
             stopService(new Intent(this, SpeedService.class));
-            SpeedService.isRunning = false;
-            refreshUi();
+            statusView.postDelayed(this::refreshUi, 200L);
             return;
         }
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
@@ -82,8 +82,7 @@ public final class MainActivity extends Activity {
             return;
         }
         startForegroundService(new Intent(this, SpeedService.class));
-        SpeedService.isRunning = true;
-        refreshUi();
+        statusView.postDelayed(this::refreshUi, 300L);
     }
 
     @Override
@@ -91,15 +90,19 @@ public final class MainActivity extends Activity {
         if (req == REQ_NOTIF && results.length > 0
                 && results[0] == PackageManager.PERMISSION_GRANTED) {
             startForegroundService(new Intent(this, SpeedService.class));
-            SpeedService.isRunning = true;
-            refreshUi();
+            statusView.postDelayed(this::refreshUi, 300L);
         }
     }
 
     private void refreshUi() {
-        boolean running = SpeedService.isRunning;
+        boolean running = isServiceActive();
         statusView.setText(running ? "Status: Running" : "Status: Stopped");
         toggleBtn.setText(running ? "Stop" : "Start");
+    }
+
+    private boolean isServiceActive() {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        return nm != null && nm.getActiveNotifications().length > 0;
     }
 
     private String getVersionName() {

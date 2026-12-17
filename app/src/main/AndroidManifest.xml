@@ -23,6 +23,7 @@
 
         <service
             android:name=".SpeedService"
+            android:process=":svc"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
