@@ -1,224 +1,119 @@
 package com.zayan.netspeed;
-
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
-import android.app.Service;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
+import android.app.*;
+import android.content.*;
 import android.content.pm.ServiceInfo;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.PorterDuff;
-import android.graphics.Typeface;
-import android.graphics.drawable.Icon;
+import android.graphics.*;
 import android.net.TrafficStats;
-import android.os.Handler;
-import android.os.IBinder;
-import android.os.Looper;
-import android.os.PowerManager;
-import android.os.SystemClock;
+import android.os.*;
+import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.*;
+import android.widget.TextView;
+import java.util.Locale;
 
 public final class SpeedService extends Service {
-    private static final String CHANNEL_ID = "speed_channel_v2";
-    private static final int NOTIF_ID = 1;
-    private static final int ICON_SIZE = 96;
-
-    public static volatile boolean isRunning = false;
-
-    private NotificationManager nm;
-    private Notification.Builder builder;
-    private Handler handler;
-
-    private Bitmap bitmap;
-    private Canvas canvas;
-    private Paint valuePaint;
-    private Paint unitPaint;
-    private Paint arrowPaint;
-    private Path arrowPath;
-
-    private long lastRxBytes;
-    private long lastTimeMs;
-    private String lastKey = "";
-    private boolean screenReceiverRegistered = false;
+    private static final String CH = "speed_overlay_ch";
+    static final String EXTRA_X = "offset_x_dp";
+    private WindowManager wm;
+    private WindowManager.LayoutParams lp;
+    private TextView tv;
+    private Handler h;
+    private long lastRx, lastMs;
+    private String lastText = "";
+    private boolean added = false;
 
     private final Runnable tick = new Runnable() {
-        @Override
-        public void run() {
-            updateSpeed();
-            handler.postDelayed(this, 1000L);
-        }
+        @Override public void run() { update(); h.postDelayed(this, 1000L); }
     };
-
-    private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            String action = intent.getAction();
-            if (Intent.ACTION_SCREEN_OFF.equals(action)) {
-                handler.removeCallbacks(tick);
-            } else if (Intent.ACTION_SCREEN_ON.equals(action)) {
-                resetSample();
-                handler.removeCallbacks(tick);
-                handler.post(tick);
+    private final BroadcastReceiver sr = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) {
+                h.removeCallbacks(tick);
+                if (tv != null) tv.setVisibility(View.GONE);
+            } else if (Intent.ACTION_SCREEN_ON.equals(i.getAction())) {
+                if (tv != null) tv.setVisibility(View.VISIBLE);
+                reset(); h.removeCallbacks(tick); h.post(tick);
             }
         }
     };
-
-    @Override
-    public void onCreate() {
+    @Override public void onCreate() {
         super.onCreate();
-        nm = getSystemService(NotificationManager.class);
-        handler = new Handler(Looper.getMainLooper());
+        h = new Handler(Looper.getMainLooper());
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        NotificationChannel ch = new NotificationChannel(CH, "NetSpeed",
+                NotificationManager.IMPORTANCE_MIN);
+        ch.setShowBadge(false); ch.setSound(null, null); ch.enableVibration(false);
+        nm.createNotificationChannel(ch);
+        PendingIntent pi = PendingIntent.getActivity(this, 0,
+                new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        Notification n = new Notification.Builder(this, CH)
+                .setSmallIcon(R.drawable.ic_launcher).setOngoing(true)
+                .setShowWhen(false).setContentIntent(pi)
+                .setContentTitle("NetSpeed running").build();
+        startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
 
-        NotificationChannel channel = new NotificationChannel(
-                CHANNEL_ID, "Download Speed", NotificationManager.IMPORTANCE_HIGH);
-        channel.setShowBadge(false);
-        channel.setSound(null, null);
-        channel.enableVibration(false);
-        nm.createNotificationChannel(channel);
-
-        bitmap = Bitmap.createBitmap(160, 64, Bitmap.Config.ARGB_8888);
-        canvas = new Canvas(bitmap);
-
-        valuePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        valuePaint.setColor(Color.WHITE);
-        valuePaint.setTypeface(Typeface.DEFAULT_BOLD);
-        valuePaint.setTextAlign(Paint.Align.CENTER);
-
-        unitPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        unitPaint.setColor(Color.WHITE);
-        unitPaint.setTypeface(Typeface.DEFAULT_BOLD);
-        unitPaint.setTextAlign(Paint.Align.CENTER);
-        unitPaint.setTextSize(30f);
-
-        arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        arrowPaint.setColor(Color.WHITE);
-        arrowPaint.setStyle(Paint.Style.FILL);
-        arrowPath = new Path();
-
-        Intent openApp = new Intent(this, MainActivity.class);
-        PendingIntent pi = PendingIntent.getActivity(
-                this, 0, openApp, PendingIntent.FLAG_IMMUTABLE);
-
-        builder = new Notification.Builder(this, CHANNEL_ID)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setShowWhen(false)
-                .setContentIntent(pi)
-                .setContentTitle("Download Speed")
-                .setContentText("0 KB/s");
-
-        drawIcon("0", "KB/s");
-        builder.setSmallIcon(Icon.createWithBitmap(bitmap));
-
-        startForeground(NOTIF_ID, builder.build(),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        isRunning = true;
-
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(Intent.ACTION_SCREEN_OFF);
-        filter.addAction(Intent.ACTION_SCREEN_ON);
-        registerReceiver(screenReceiver, filter);
-        screenReceiverRegistered = true;
-
-        resetSample();
+        wm = getSystemService(WindowManager.class);
+        tv = new TextView(this);
+        tv.setTextColor(Color.WHITE);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        tv.setShadowLayer(2f, 0f, 1f, 0xAA000000);
+        tv.setGravity(Gravity.CENTER_VERTICAL);
+        tv.setSingleLine(true);
+        tv.setText("0KB/s");
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        int barH = id > 0 ? getResources().getDimensionPixelSize(id) : dp(28);
+        lp = new WindowManager.LayoutParams(-2, barH,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.x = dp(getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE)
+                .getInt(MainActivity.KEY_X, 58));
+        lp.y = 0;
+        if (Settings.canDrawOverlays(this)) { wm.addView(tv, lp); added = true; }
+        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        f.addAction(Intent.ACTION_SCREEN_ON);
+        registerReceiver(sr, f);
+        reset();
         PowerManager pm = getSystemService(PowerManager.class);
-        if (pm == null || pm.isInteractive()) {
-            handler.postDelayed(tick, 1000L);
-        }
+        if (pm == null || pm.isInteractive()) h.postDelayed(tick, 1000L);
     }
-
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
+    @Override public int onStartCommand(Intent i, int f, int startId) {
+        if (i != null && i.hasExtra(EXTRA_X) && added) {
+            lp.x = dp(i.getIntExtra(EXTRA_X, 58));
+            wm.updateViewLayout(tv, lp);
+        }
         return START_STICKY;
     }
-
-    @Override
-    public void onDestroy() {
-        isRunning = false;
-        handler.removeCallbacks(tick);
-        if (screenReceiverRegistered) {
-            unregisterReceiver(screenReceiver);
-            screenReceiverRegistered = false;
-        }
-        if (bitmap != null) {
-            bitmap.recycle();
-            bitmap = null;
-        }
+    @Override public void onDestroy() {
+        h.removeCallbacks(tick); unregisterReceiver(sr);
+        if (added && tv != null) { wm.removeView(tv); added = false; }
         super.onDestroy();
     }
-
-    @Override
-    public IBinder onBind(Intent intent) {
-        return null;
+    @Override public IBinder onBind(Intent i) { return null; }
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+    private void reset() {
+        lastRx = TrafficStats.getTotalRxBytes();
+        lastMs = SystemClock.elapsedRealtime(); lastText = "";
     }
-
-    private void resetSample() {
-        lastRxBytes = TrafficStats.getTotalRxBytes();
-        lastTimeMs = SystemClock.elapsedRealtime();
-        lastKey = "";
-    }
-
-    private void updateSpeed() {
-        long nowBytes = TrafficStats.getTotalRxBytes();
-        long nowMs = SystemClock.elapsedRealtime();
-        long elapsedMs = nowMs - lastTimeMs;
-        if (elapsedMs <= 0L) return;
-
-        long deltaBytes = nowBytes - lastRxBytes;
-        if (deltaBytes < 0L) deltaBytes = 0L;
-        lastRxBytes = nowBytes;
-        lastTimeMs = nowMs;
-
-        long bps = (deltaBytes * 1000L) / elapsedMs;
-
-        String val;
-        String unit;
-        if (bps < 1024L) {
-            val = String.valueOf(bps);
-            unit = "B/s";
-        } else if (bps < 1048576L) {
-            long kb = bps / 1024L;
-            val = String.valueOf(kb);
-            unit = "KB/s";
-        } else if (bps < 1073741824L) {
-            double mb = bps / 1048576.0;
-            val = mb >= 100.0 ? String.valueOf((long) mb)
-                    : String.format(java.util.Locale.US, "%.1f", mb);
-            unit = "MB/s";
-        } else {
-            double gb = bps / 1073741824.0;
-            val = String.format(java.util.Locale.US, "%.1f", gb);
-            unit = "GB/s";
-        }
-
-        String key = val + unit;
-        if (key.equals(lastKey)) return;
-        lastKey = key;
-
-        drawIcon(val, unit);
-        builder.setSmallIcon(Icon.createWithBitmap(bitmap))
-               .setContentText("↓ " + val + " " + unit);
-        nm.notify(NOTIF_ID, builder.build());
-    }
-
-    private void drawIcon(String val, String unit) {
-        canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
-        String text = val + unit;
-        float ts = 48f;
-        while (ts > 16f) {
-            valuePaint.setTextSize(ts);
-            if (valuePaint.measureText(text) <= 156f) break;
-            ts -= 2f;
-        }
-        Paint.FontMetrics fm = valuePaint.getFontMetrics();
-        float by = 32f - (fm.ascent + fm.descent) / 2f;
-        canvas.drawText(text, 80f, by, valuePaint);
+    private void update() {
+        long rx = TrafficStats.getTotalRxBytes(), ms = SystemClock.elapsedRealtime();
+        long dt = ms - lastMs; if (dt <= 0L) return;
+        long d = Math.max(0L, rx - lastRx); lastRx = rx; lastMs = ms;
+        long bps = (d * 1000L) / dt;
+        String t;
+        if (bps < 1024L) t = bps + "B/s";
+        else if (bps < 1048576L) t = (bps / 1024L) + "KB/s";
+        else if (bps < 1073741824L) {
+            double m = bps / 1048576.0;
+            t = (m >= 100.0 ? String.valueOf((long) m) : String.format(Locale.US, "%.1f", m)) + "MB/s";
+        } else t = String.format(Locale.US, "%.1fGB/s", bps / 1073741824.0);
+        if (t.equals(lastText)) return;
+        lastText = t;
+        if (added) tv.setText(t);
     }
 }
