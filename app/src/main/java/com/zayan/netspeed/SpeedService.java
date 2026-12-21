@@ -47,7 +47,7 @@ public final class SpeedService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0,
                 new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, CH)
-                .setSmallIcon(R.drawable.ic_launcher).setOngoing(true)
+                .setSmallIcon(R.drawable.ic_empty).setOngoing(true)
                 .setShowWhen(false).setContentIntent(pi)
                 .setContentTitle("NetSpeed running").build();
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
@@ -56,8 +56,8 @@ public final class SpeedService extends Service {
         tv = new TextView(this);
         tv.setTextColor(Color.WHITE);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        tv.setShadowLayer(2f, 0f, 1f, 0xAA000000);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+        tv.setAlpha(1f);
         tv.setGravity(Gravity.CENTER_VERTICAL);
         tv.setSingleLine(true);
         tv.setText("0KB/s");
@@ -73,7 +73,7 @@ public final class SpeedService extends Service {
         lp.gravity = Gravity.TOP | Gravity.START;
         lp.x = dp(getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE)
                 .getInt(MainActivity.KEY_X, 58));
-        lp.y = 0;
+        lp.y = 0; lp.alpha = 1f;
         if (Settings.canDrawOverlays(this)) { wm.addView(tv, lp); added = true; }
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_SCREEN_ON);

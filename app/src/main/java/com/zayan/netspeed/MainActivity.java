@@ -34,8 +34,8 @@ public final class MainActivity extends Activity {
         pos.setPadding(0, p / 2, 0, 0);
         Button left = new Button(this); left.setText("◀");
         Button right = new Button(this); right.setText("▶");
-        left.setOnClickListener(v -> nudge(-4));
-        right.setOnClickListener(v -> nudge(4));
+        left.setOnClickListener(v -> nudge(-12));
+        right.setOnClickListener(v -> nudge(12));
         pos.addView(left); pos.addView(right);
         CheckBox cb = new CheckBox(this);
         cb.setText("Start on boot");
