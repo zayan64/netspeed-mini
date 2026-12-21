@@ -10,7 +10,7 @@ import android.view.Gravity;
 import android.widget.*;
 
 public final class MainActivity extends Activity {
-    static final String PREFS = "prefs", KEY_BOOT = "auto_start", KEY_X = "offset_x_dp";
+    static final String PREFS = "prefs", KEY_AUTO_START = "auto_start", KEY_X = "offset_x_dp";
     private TextView status;
     private Button btn;
     private SharedPreferences sp;
@@ -39,8 +39,8 @@ public final class MainActivity extends Activity {
         pos.addView(left); pos.addView(right);
         CheckBox cb = new CheckBox(this);
         cb.setText("Start on boot");
-        cb.setChecked(sp.getBoolean(KEY_BOOT, true));
-        cb.setOnCheckedChangeListener((x, on) -> sp.edit().putBoolean(KEY_BOOT, on).apply());
+        cb.setChecked(sp.getBoolean(KEY_AUTO_START, true));
+        cb.setOnCheckedChangeListener((x, on) -> sp.edit().putBoolean(KEY_AUTO_START, on).apply());
         root.addView(title); root.addView(status); root.addView(btn);
         root.addView(pos); root.addView(cb);
         setContentView(root);
