@@ -26,7 +26,7 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 
 public final class SpeedService extends Service {
-    private static final String CHANNEL_ID = "speed_channel";
+    private static final String CHANNEL_ID = "speed_channel_v2";
     private static final int NOTIF_ID = 1;
     private static final int ICON_SIZE = 96;
 
@@ -77,13 +77,13 @@ public final class SpeedService extends Service {
         handler = new Handler(Looper.getMainLooper());
 
         NotificationChannel channel = new NotificationChannel(
-                CHANNEL_ID, "Download Speed", NotificationManager.IMPORTANCE_LOW);
+                CHANNEL_ID, "Download Speed", NotificationManager.IMPORTANCE_HIGH);
         channel.setShowBadge(false);
         channel.setSound(null, null);
         channel.enableVibration(false);
         nm.createNotificationChannel(channel);
 
-        bitmap = Bitmap.createBitmap(ICON_SIZE, ICON_SIZE, Bitmap.Config.ARGB_8888);
+        bitmap = Bitmap.createBitmap(160, 64, Bitmap.Config.ARGB_8888);
         canvas = new Canvas(bitmap);
 
         valuePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -210,21 +210,15 @@ public final class SpeedService extends Service {
 
     private void drawIcon(String val, String unit) {
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR);
-
-        // Full-width speed number on top
-        float ts = 68f;
-        while (ts > 20f) {
+        String text = val + unit;
+        float ts = 48f;
+        while (ts > 16f) {
             valuePaint.setTextSize(ts);
-            if (valuePaint.measureText(val) <= 90f) break;
+            if (valuePaint.measureText(text) <= 156f) break;
             ts -= 2f;
         }
         Paint.FontMetrics fm = valuePaint.getFontMetrics();
-        float by = 34f - (fm.ascent + fm.descent) / 2f;
-        canvas.drawText(val, ICON_SIZE / 2f, by, valuePaint);
-
-        // Unit without slash: Bs, KBs, MBs, GBs
-        String u = unit.replace("/", "");
-        unitPaint.setTextSize(u.length() <= 2 ? 28f : 25f);
-        canvas.drawText(u, ICON_SIZE / 2f, 89f, unitPaint);
+        float by = 32f - (fm.ascent + fm.descent) / 2f;
+        canvas.drawText(text, 80f, by, valuePaint);
     }
 }
